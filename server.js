@@ -11,6 +11,7 @@ const PASSCODE = process.env.PASSCODE || ''; // 空なら誰でも入れる
 const htmlPath = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find(p => fs.existsSync(p));
 const HTML = fs.readFileSync(htmlPath);
 
+const AGES = ['10代', '20代', '30代', '40代', '50代', '60代以上'];
 const clients = new Map(); // token -> client
 let queue = [];            // 待っている client の配列
 
@@ -24,6 +25,8 @@ function broadcastCount() {
 
 function canPair(a, b) {
   if (a === b || a.uid === b.uid) return false;
+  // 10代は10代どうしだけでつながる
+  if ((a.age === '10代') !== (b.age === '10代')) return false;
   const now = Date.now();
   const skipped = (x, y) => x.blocked.has(y.uid) || (x.skip.get(y.uid) || 0) > now;
   return !skipped(a, b) && !skipped(b, a);
@@ -36,8 +39,8 @@ function tryMatch(c) {
   queue = queue.filter(x => x !== p);
   c.state = p.state = 'chat';
   c.partner = p; p.partner = c;
-  send(c, { type: 'matched', nick: p.nick });
-  send(p, { type: 'matched', nick: c.nick });
+  send(c, { type: 'matched', nick: p.nick, age: p.age });
+  send(p, { type: 'matched', nick: c.nick, age: c.age });
 }
 
 function endChat(c, reason) {
@@ -54,7 +57,7 @@ function endChat(c, reason) {
 function leaveQueue(c) { queue = queue.filter(x => x !== c); }
 
 const actions = {
-  find(c, body) { if (body && body.nick != null) c.nick = clean(body.nick, 16) || '名無しさん'; endChat(c, 'next'); leaveQueue(c); tryMatch(c); },
+  find(c, body) { if (body && body.nick != null) c.nick = clean(body.nick, 16) || '名無しさん'; if (body && AGES.includes(body.age)) c.age = body.age; endChat(c, 'next'); leaveQueue(c); tryMatch(c); },
   cancel(c) { leaveQueue(c); endChat(c, 'next'); c.state = 'idle'; },
   block(c) { if (c.partner) c.blocked.add(c.partner.uid); actions.find(c); },
   msg(c, body) {
@@ -116,7 +119,7 @@ const server = http.createServer((req, res) => {
       token: crypto.randomUUID(), res,
       uid: clean(url.searchParams.get('uid'), 20) || crypto.randomUUID(),
       nick: clean(url.searchParams.get('nick'), 16) || '名無しさん',
-      state: 'idle', partner: null, lastSeen: Date.now(), gone: false, skip: new Map(), blocked: new Set(), sent: [],
+      age: '', state: 'idle', partner: null, lastSeen: Date.now(), gone: false, skip: new Map(), blocked: new Set(), sent: [],
     };
     for (const u of String(url.searchParams.get('blocked') || '').split(',').slice(0, 50)) if (u) c.blocked.add(clean(u, 20));
     clients.set(c.token, c);

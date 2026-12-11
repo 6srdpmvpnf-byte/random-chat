@@ -43,6 +43,7 @@ header h1{margin:0;font-size:20px;font-weight:800}
 #wait .knob{animation:turn 1.2s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
 .form{display:grid;gap:12px;width:min(340px,100%)}
+.form select{min-height:48px;border:2px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:16px;color:inherit}
 .form input{min-height:48px;border:2px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:16px}
 .go{background:var(--red);color:#fff;font-size:18px}
 .go:hover:not([disabled]){background:var(--red2)}
@@ -70,11 +71,12 @@ header h1{margin:0;font-size:20px;font-weight:800}
   </svg>
   <form class="form" id="start">
     <input id="nick" maxlength="16" placeholder="ニックネーム（16文字まで）" autocomplete="off" aria-label="ニックネーム">
+    <select id="age" aria-label="年代"><option value="">年代を選んでね</option><option>10代</option><option>20代</option><option>30代</option><option>40代</option><option>50代</option><option>60代以上</option></select>
     <input id="pass" type="password" placeholder="合言葉" autocomplete="off" aria-label="合言葉" hidden>
     <button class="btn go" id="goBtn" disabled>話し相手をさがす</button>
   </form>
   <p class="msg" id="homeMsg">接続しています…</p>
-  <p class="rules"><b>ルール</b>：悪口・嫌がらせ、出会い目的・宣伝・なりすまし、個人情報（本名・住所・学校や職場・連絡先・SNS）を書く／聞くことは禁止です。嫌なことをされたら、すぐ「ブロック」か「次の人」へ。会話は保存されません。ルールを守らない人には利用をやめてもらうことがあります。<br>サービスは予告なく止めたり変えたりすることがあり、使ったことで起きたトラブルについて運営は責任を負えません。しばらく誰も使っていないと、開くのに1分ほどかかることがあります。</p>
+  <p class="rules"><b>ルール</b>：悪口・嫌がらせ、出会い目的・宣伝・なりすまし、個人情報（本名・住所・学校や職場・連絡先・SNS）を書く／聞くことは禁止です。嫌なことをされたら、すぐ「ブロック」か「次の人」へ。10代の人は10代どうしだけでつながります。会話は保存されません。ルールを守らない人には利用をやめてもらうことがあります。<br>サービスは予告なく止めたり変えたりすることがあり、使ったことで起きたトラブルについて運営は責任を負えません。しばらく誰も使っていないと、開くのに1分ほどかかることがあります。</p>
 </section>
 
 <section id="wait">
@@ -129,7 +131,7 @@ $('#wait .machine').outerHTML=$('#home .machine').outerHTML.replace('id="dome"',
 
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let uid=store.get('rc_uid',null);if(!uid){uid=Math.random().toString(36).slice(2,12);store.set('rc_uid',uid)}
-const nickEl=$('#nick'),passEl=$('#pass');nickEl.value=store.get('rc_nick','');passEl.value=store.get('rc_pass','');
+const nickEl=$('#nick'),passEl=$('#pass');nickEl.value=store.get('rc_nick','');const ageEl=$('#age');ageEl.value=store.get('rc_age','');passEl.value=store.get('rc_pass','');
 let blocked=store.get('rc_block',[]);
 let es=null,token=null,st='idle',pnick='',needPass=false,typingT=0,typingSent=false;
 const show=s=>{document.body.dataset.s=s};
@@ -149,28 +151,28 @@ function connect(){
 }
 function on(m){
   if(m.type==='hello'){token=m.token;$('#goBtn').disabled=false;$('#homeMsg').textContent='準備OK！';
-    if(st==='wait')api('find',{nick:clean(nickEl.value)});
+    if(st==='wait')api('find',{nick:clean(nickEl.value),age:ageEl.value});
     if(st==='chat')partnerLeft('接続が切れたため、会話が終わりました')}
   else if(m.type==='count'){$('#online').textContent=`${m.online}人がオンライン`;$('#waitMsg').textContent=m.waiting>1?`待っている人: ${m.waiting}人（自分をふくむ）`:'ほかの人が来るのを待っています'}
-  else if(m.type==='matched')startChat(String(m.nick||'名無しさん').slice(0,16));
+  else if(m.type==='matched')startChat(String(m.nick||'名無しさん').slice(0,16),String(m.age||'').slice(0,6));
   else if(m.type==='msg'&&st==='chat'){add('b them',String(m.text||'').slice(0,500));$('#typing').textContent=''}
   else if(m.type==='typing'&&st==='chat')$('#typing').textContent=m.on?`${pnick} さんが入力中…`:'';
   else if(m.type==='left')partnerLeft(`${pnick} さんが退出しました`);
   else if(m.type==='slow'&&st==='chat')sys('送るのが速すぎます。少し待ってね');
 }
-function startChat(n){
+function startChat(n,age){
   st='chat';pnick=n;$('#log').textContent='';$('#typing').textContent='';
-  $('#pname').textContent=n;$('#pstat').textContent='つながっています';
+  $('#pname').textContent=age?`${n}（${age}）`:n;$('#pstat').textContent='つながっています';
   setInput(true);show('chat');sys(`${n} さんとつながりました。あいさつしてみよう！`);sys('個人情報は書かないでね。嫌なことをされたら「ブロック」か「次の人」へ');$('#text').focus();
 }
 function partnerLeft(msg){
   if(st!=='chat')return;st='ended';$('#typing').textContent='';$('#pstat').textContent='退出しました';setInput(false);sys(msg);
   const b=document.createElement('button');b.className='btn again';b.textContent='次の人をさがす';b.onclick=goWait;$('#log').append(b);$('#log').scrollTop=1e9;
 }
-function goWait(){st='wait';show('wait');api('find',{nick:clean(nickEl.value)})}
+function goWait(){st='wait';show('wait');api('find',{nick:clean(nickEl.value),age:ageEl.value})}
 
 $('#start').addEventListener('submit',async e=>{
-  e.preventDefault();store.set('rc_nick',clean(nickEl.value));
+  e.preventDefault();if(!ageEl.value){$('#homeMsg').textContent='年代を選んでね';ageEl.focus();return}store.set('rc_nick',clean(nickEl.value));store.set('rc_age',ageEl.value);
   if(needPass){
     const r=await fetch('/check?pass='+encodeURIComponent(passEl.value)).catch(()=>null);
     if(!r||r.status!==204){$('#homeMsg').textContent='合言葉がちがいます';return}
