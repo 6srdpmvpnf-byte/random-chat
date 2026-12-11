@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ランダムチャット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 気軽で明るい、遊び道具。IDEA: ガチャガチャ（カプセルトイ自販機）で話し相手を引く。
+   PICTURE: 大きな赤いカプセルマシン。待機中はゆれる。COLOUR/TYPE: 赤 #e5402f 主役、黄 #ffc93c アクセント、白地／夜は墨色。M PLUS Rounded 1c。
+   LAYOUT: スマホ1画面のアプリ。ホーム→さがし中→チャット の3画面。 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16110f);--ink:light-dark(#1b1412,#f6efe9);--red:#e5402f;--red2:light-dark(#b82a1c,#ff6a55);--yel:#ffc93c;--mute:light-dark(#6d625d,#b3a8a2);--card:light-dark(#f6f1ee,#241c19);--line:light-dark(#e7dfda,#3a2f2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;display:grid;grid-template-rows:auto 1fr}
+button,input{font:inherit;color:inherit}
+.btn{min-height:48px;border:0;border-radius:999px;padding:0 24px;font-weight:800;cursor:pointer}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:default}
+section{display:none}
+body[data-s=home] #home,body[data-s=wait] #wait,body[data-s=chat] #chat{display:grid}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-s="home">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px);background:var(--red);color:#fff}
+header h1{margin:0;font-size:20px;font-weight:800}
+.pill{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;background:rgba(0,0,0,.18);border-radius:999px;padding:4px 12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--yel)}
+</style>
+<header><h1>ランダムチャット</h1><div class="pill"><span class="dot"></span><span id="online">接続中…</span></div></header>
+
+<style>
+#home,#wait{place-items:center;align-content:center;gap:18px;padding:24px max(5vw,16px);text-align:center}
+.machine{width:min(260px,62vw);height:auto}
+#wait .machine{animation:shake .5s ease-in-out infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.knob{transform-origin:150px 268px;transition:transform .5s}
+#wait .knob{animation:turn 1.2s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.form{display:grid;gap:12px;width:min(340px,100%)}
+.form input{min-height:48px;border:2px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:16px}
+.go{background:var(--red);color:#fff;font-size:18px}
+.go:hover:not([disabled]){background:var(--red2)}
+.rules{max-width:340px;margin:0;font-size:13px;color:var(--mute)}
+.msg{margin:0;font-size:15px;color:var(--mute)}
+#wait h2{margin:0;font-size:24px}
+.ghost{background:var(--card);border:2px solid var(--line)}
+</style>
+<section id="home">
+  <svg class="machine" viewBox="0 0 300 340" aria-hidden="true">
+    <defs><clipPath id="dome"><circle cx="150" cy="118" r="96"/></clipPath>
+    <radialGradient id="gl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="150" cy="330" rx="110" ry="9" fill="currentColor" opacity=".12"/>
+    <rect x="62" y="196" width="176" height="130" rx="18" fill="#e5402f"/>
+    <rect x="62" y="196" width="176" height="18" fill="#b82a1c"/>
+    <circle cx="150" cy="118" r="100" fill="#b82a1c"/>
+    <circle cx="150" cy="118" r="96" fill="#fdf7f2"/>
+    <g clip-path="url(#dome)">
+      <g id="caps"></g>
+      <circle cx="150" cy="118" r="96" fill="url(#gl)"/>
+    </g>
+    <circle class="knob" cx="150" cy="268" r="30" fill="#ffc93c"/>
+    <g class="knob"><rect x="144" y="244" width="12" height="48" rx="6" fill="#d9a21d"/></g>
+    <rect x="94" y="300" width="46" height="18" rx="6" fill="#7d1a10"/>
+  </svg>
+  <form class="form" id="start">
+    <input id="nick" maxlength="16" placeholder="ニックネーム（16文字まで）" autocomplete="off" aria-label="ニックネーム">
+    <input id="pass" type="password" placeholder="合言葉" autocomplete="off" aria-label="合言葉" hidden>
+    <button class="btn go" id="goBtn" disabled>話し相手をさがす</button>
+  </form>
+  <p class="msg" id="homeMsg">接続しています…</p>
+  <p class="rules">いまこのページを開いている人とランダムにつながります。会話は保存されません。本名・連絡先などの個人情報は書かないでね。嫌な相手は「ブロック」でもう当たらなくなります。<br>しばらく誰も使っていないと、開くのに1分ほどかかることがあります。</p>
+</section>
+
+<section id="wait">
+  <svg class="machine" viewBox="0 0 300 340" aria-hidden="true"><use href="#none"/></svg>
+  <h2>さがし中…</h2>
+  <p class="msg" id="waitMsg">ほかの人が来るのを待っています</p>
+  <button class="btn ghost" id="cancel">やめる</button>
+</section>
+
+<style>
+#chat{grid-template-rows:auto 1fr auto;height:100%;min-height:0;max-width:760px;width:100%;margin:0 auto}
+.bar{display:flex;align-items:center;gap:8px;padding:10px max(3vw,12px);border-bottom:1px solid var(--line)}
+.who{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.bar .btn{min-height:44px;padding:0 16px;font-size:14px}
+.next{background:var(--yel);color:#1b1412}
+.block{background:transparent;color:var(--red2);border:2px solid currentColor!important}
+#log{overflow-y:auto;padding:16px max(3vw,12px);display:flex;flex-direction:column;gap:8px;min-height:0}
+.b{max-width:78%;padding:9px 14px;border-radius:18px;overflow-wrap:anywhere;white-space:pre-wrap}
+.b.them{align-self:flex-start;background:var(--card);border-bottom-left-radius:6px}
+.b.mine{align-self:flex-end;background:var(--red);color:#fff;border-bottom-right-radius:6px}
+.sys{align-self:center;font-size:13px;color:var(--mute);text-align:center}
+.typing{font-size:13px;color:var(--mute);padding:0 max(3vw,12px);min-height:20px}
+.send{display:flex;gap:8px;padding:8px max(3vw,12px) max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.send input{flex:1;min-height:48px;border:2px solid var(--line);border-radius:999px;padding:0 18px;background:var(--card);font-size:16px}
+.send .btn{background:var(--red);color:#fff}
+.again{align-self:center;margin-top:6px;background:var(--red);color:#fff}
+</style>
+<section id="chat">
+  <div class="bar">
+    <div class="who"><span id="pname">相手</span><small id="pstat">つながっています</small></div>
+    <button class="btn block" id="blockBtn">ブロック</button>
+    <button class="btn next" id="nextBtn">次の人</button>
+  </div>
+  <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
+    <div id="log" aria-live="polite"></div>
+    <div class="typing" id="typing"></div>
+  </div>
+  <form class="send" id="sendForm">
+    <input id="text" maxlength="500" placeholder="メッセージを入力" autocomplete="off" aria-label="メッセージ">
+    <button class="btn" id="sendBtn">送信</button>
+  </form>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const COLORS=['#ffc93c','#2f8fe5','#3cc47a','#ff7aa8','#8a5cf6','#ff8a3c'];
+const caps=[[100,170],[140,182],[182,172],[218,150],[78,136],[120,140],[162,142],[204,112],[96,98],[138,104],[178,80],[116,62]];
+$('#caps').innerHTML=caps.map(([x,y],i)=>`<g transform="translate(${x} ${y}) rotate(${i*37})"><circle r="22" fill="${COLORS[i%COLORS.length]}"/><path d="M-22 0a22 22 0 0 0 44 0z" fill="#fff" opacity=".85"/></g>`).join('');
+$('#wait .machine').outerHTML=$('#home .machine').outerHTML.replace('id="dome"','id="dome2"').replace('url(#dome)','url(#dome2)').replace('id="caps"','').replace('id="gl"','id="gl2"').replace('url(#gl)','url(#gl2)');
+
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let uid=store.get('rc_uid',null);if(!uid){uid=Math.random().toString(36).slice(2,12);store.set('rc_uid',uid)}
+const nickEl=$('#nick'),passEl=$('#pass');nickEl.value=store.get('rc_nick','');passEl.value=store.get('rc_pass','');
+let blocked=store.get('rc_block',[]);
+let es=null,token=null,st='idle',pnick='',needPass=false,typingT=0,typingSent=false;
+const show=s=>{document.body.dataset.s=s};
+const clean=v=>String(v??'').replace(/[\u0000-\u001f]/g,'').slice(0,16).trim();
+
+function add(cls,txt){const d=document.createElement('div');d.className=cls;d.textContent=txt;const L=$('#log');L.append(d);L.scrollTop=L.scrollHeight;return d}
+const sys=t=>add('sys',t);
+function api(action,extra){if(!token)return Promise.resolve();return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra})}).catch(()=>{})}
+function setInput(on){$('#text').disabled=!on;$('#sendBtn').disabled=!on}
+
+function connect(){
+  if(es)es.close();
+  const q=new URLSearchParams({uid,blocked:blocked.join(','),pass:passEl.value});
+  es=new EventSource('/events?'+q);
+  es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}on(m)};
+  es.onerror=()=>{$('#online').textContent='再接続中…';token=null};
+}
+function on(m){
+  if(m.type==='hello'){token=m.token;$('#goBtn').disabled=false;$('#homeMsg').textContent='準備OK！';
+    if(st==='wait')api('find',{nick:clean(nickEl.value)});
+    if(st==='chat')partnerLeft('接続が切れたため、会話が終わりました')}
+  else if(m.type==='count'){$('#online').textContent=`${m.online}人がオンライン`;$('#waitMsg').textContent=m.waiting>1?`待っている人: ${m.waiting}人（自分をふくむ）`:'ほかの人が来るのを待っています'}
+  else if(m.type==='matched')startChat(String(m.nick||'名無しさん').slice(0,16));
+  else if(m.type==='msg'&&st==='chat'){add('b them',String(m.text||'').slice(0,500));$('#typing').textContent=''}
+  else if(m.type==='typing'&&st==='chat')$('#typing').textContent=m.on?`${pnick} さんが入力中…`:'';
+  else if(m.type==='left')partnerLeft(`${pnick} さんが退出しました`);
+  else if(m.type==='slow'&&st==='chat')sys('送るのが速すぎます。少し待ってね');
+}
+function startChat(n){
+  st='chat';pnick=n;$('#log').textContent='';$('#typing').textContent='';
+  $('#pname').textContent=n;$('#pstat').textContent='つながっています';
+  setInput(true);show('chat');sys(`${n} さんとつながりました。あいさつしてみよう！`);$('#text').focus();
+}
+function partnerLeft(msg){
+  if(st!=='chat')return;st='ended';$('#typing').textContent='';$('#pstat').textContent='退出しました';setInput(false);sys(msg);
+  const b=document.createElement('button');b.className='btn again';b.textContent='次の人をさがす';b.onclick=goWait;$('#log').append(b);$('#log').scrollTop=1e9;
+}
+function goWait(){st='wait';show('wait');api('find',{nick:clean(nickEl.value)})}
+
+$('#start').addEventListener('submit',async e=>{
+  e.preventDefault();store.set('rc_nick',clean(nickEl.value));
+  if(needPass){
+    const r=await fetch('/check?pass='+encodeURIComponent(passEl.value)).catch(()=>null);
+    if(!r||r.status!==204){$('#homeMsg').textContent='合言葉がちがいます';return}
+    store.set('rc_pass',passEl.value);
+    if(!token){st='wait';show('wait');connect();return}
+  }
+  goWait();
+});
+$('#cancel').onclick=()=>{st='idle';show('home');api('cancel')};
+$('#nextBtn').onclick=goWait;
+$('#blockBtn').onclick=()=>{
+  if(st!=='chat'&&st!=='ended')return;
+  if(st==='chat'){api('block').then(()=>{});st='wait';show('wait');}
+  else goWait();
+};
+$('#sendForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#text'),t=i.value.trim().slice(0,500);if(!t||st!=='chat')return;api('msg',{text:t});add('b mine',t);i.value='';if(typingSent){typingSent=false;api('typing',{on:false})}});
+$('#text').addEventListener('input',()=>{if(st!=='chat')return;if(!typingSent){typingSent=true;api('typing',{on:true})}clearTimeout(typingT);typingT=setTimeout(()=>{typingSent=false;api('typing',{on:false})},2500)});
+setInterval(()=>api('ping'),240000);
+
+fetch('/config').then(r=>r.json()).then(c=>{needPass=!!c.needPass;
+  if(needPass){passEl.hidden=false;$('#goBtn').disabled=false;$('#homeMsg').textContent='合言葉を入れてね';$('#online').textContent='—'}
+  else connect();
+}).catch(()=>{$('#homeMsg').textContent='サーバーにつながりません';});
+
+}
+</script>
+</body>
