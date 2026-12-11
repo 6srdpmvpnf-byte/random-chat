@@ -133,7 +133,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 let uid=store.get('rc_uid',null);if(!uid){uid=Math.random().toString(36).slice(2,12);store.set('rc_uid',uid)}
 const nickEl=$('#nick'),passEl=$('#pass');nickEl.value=store.get('rc_nick','');const ageEl=$('#age');ageEl.value=store.get('rc_age','');passEl.value=store.get('rc_pass','');
 let blocked=store.get('rc_block',[]);
-let es=null,token=null,st='idle',pnick='',needPass=false,typingT=0,typingSent=false;
+let replaced=false,es=null,token=null,st='idle',pnick='',needPass=false,typingT=0,typingSent=false;
 const show=s=>{document.body.dataset.s=s};
 const clean=v=>String(v??'').replace(/[\u0000-\u001f]/g,'').slice(0,16).trim();
 
@@ -143,6 +143,7 @@ function api(action,extra){if(!token)return Promise.resolve();return fetch('/api
 function setInput(on){$('#text').disabled=!on;$('#sendBtn').disabled=!on}
 
 function connect(){
+  if(replaced)return;
   if(es)es.close();
   const q=new URLSearchParams({uid,blocked:blocked.join(','),pass:passEl.value});
   es=new EventSource('/events?'+q);
@@ -150,6 +151,7 @@ function connect(){
   es.onerror=()=>{$('#online').textContent='再接続中…';token=null};
 }
 function on(m){
+  if(m.type==='replaced'){replaced=true;if(es)es.close();es=null;token=null;st='idle';show('home');$('#goBtn').disabled=true;$('#online').textContent='切断';$('#homeMsg').textContent='別のタブや画面でチャットを開いたので、こちらは終了しました。このタブは閉じてください';return}
   if(m.type==='hello'){token=m.token;$('#goBtn').disabled=false;$('#homeMsg').textContent='準備OK！';
     if(st==='wait')api('find',{nick:clean(nickEl.value),age:ageEl.value});
     if(st==='chat')partnerLeft('接続が切れたため、会話が終わりました')}

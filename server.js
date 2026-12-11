@@ -15,6 +15,16 @@ const AGES = ['10代', '20代', '30代', '40代', '50代', '60代以上'];
 const clients = new Map(); // token -> client
 let queue = [];            // 待っている client の配列
 
+// ブラウザごとのID（クッキー）。localStorageが使えないブラウザでも同じ人だと分かるようにする
+function browserId(req, res, headers) {
+  const m = /(?:^|;\s*)rcid=([A-Za-z0-9-]{8,40})/.exec(req.headers.cookie || '');
+  if (m) return m[1];
+  const id = crypto.randomUUID();
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  headers['Set-Cookie'] = `rcid=${id}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly${secure}`;
+  return id;
+}
+
 function send(c, obj) { try { c.res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch (e) {} }
 function clean(s, n) { return String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n); }
 
@@ -98,7 +108,9 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
 
   if (req.method === 'GET' && url.pathname === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+    browserId(req, res, headers);
+    res.writeHead(200, headers);
     return res.end(HTML);
   }
 
@@ -114,10 +126,14 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/events') {
     if (PASSCODE && url.searchParams.get('pass') !== PASSCODE) { res.writeHead(403); return res.end('passcode'); }
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    const headers = { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' };
+    const bid = browserId(req, res, headers);
+    // 同じブラウザの古い接続（閉じたはずの画面・タブ）は、ここで片づける
+    for (const old of [...clients.values()]) if (old.uid === bid) { send(old, { type: 'replaced' }); drop(old); }
+    res.writeHead(200, headers);
     const c = {
       token: crypto.randomUUID(), res,
-      uid: clean(url.searchParams.get('uid'), 20) || crypto.randomUUID(),
+      uid: bid,
       nick: clean(url.searchParams.get('nick'), 16) || '名無しさん',
       age: '', state: 'idle', partner: null, lastSeen: Date.now(), gone: false, skip: new Map(), blocked: new Set(), sent: [],
     };
