@@ -74,7 +74,7 @@ header h1{margin:0;font-size:20px;font-weight:800}
     <button class="btn go" id="goBtn" disabled>話し相手をさがす</button>
   </form>
   <p class="msg" id="homeMsg">接続しています…</p>
-  <p class="rules">いまこのページを開いている人とランダムにつながります。会話は保存されません。本名・連絡先などの個人情報は書かないでね。嫌な相手は「ブロック」でもう当たらなくなります。<br>しばらく誰も使っていないと、開くのに1分ほどかかることがあります。</p>
+  <p class="rules"><b>ルール</b>：悪口・嫌がらせ、出会い目的・宣伝・なりすまし、個人情報（本名・住所・学校や職場・連絡先・SNS）を書く／聞くことは禁止です。嫌なことをされたら、すぐ「ブロック」か「次の人」へ。会話は保存されません。ルールを守らない人には利用をやめてもらうことがあります。<br>サービスは予告なく止めたり変えたりすることがあり、使ったことで起きたトラブルについて運営は責任を負えません。しばらく誰も使っていないと、開くのに1分ほどかかることがあります。</p>
 </section>
 
 <section id="wait">
@@ -161,7 +161,7 @@ function on(m){
 function startChat(n){
   st='chat';pnick=n;$('#log').textContent='';$('#typing').textContent='';
   $('#pname').textContent=n;$('#pstat').textContent='つながっています';
-  setInput(true);show('chat');sys(`${n} さんとつながりました。あいさつしてみよう！`);$('#text').focus();
+  setInput(true);show('chat');sys(`${n} さんとつながりました。あいさつしてみよう！`);sys('個人情報は書かないでね。嫌なことをされたら「ブロック」か「次の人」へ');$('#text').focus();
 }
 function partnerLeft(msg){
   if(st!=='chat')return;st='ended';$('#typing').textContent='';$('#pstat').textContent='退出しました';setInput(false);sys(msg);
