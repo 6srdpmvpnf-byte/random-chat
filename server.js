@@ -68,7 +68,22 @@ const actions = {
   },
   typing(c, body) { if (c.partner) send(c.partner, { type: 'typing', on: !!body.on }); },
   ping() {},
+  bye(c) { drop(c); },
 };
+
+// 接続が切れたのに残ってしまった人を片づける
+function drop(c) {
+  if (c.gone) return;
+  c.gone = true;
+  clearInterval(c.hb);
+  clients.delete(c.token); leaveQueue(c); endChat(c, 'gone');
+  try { c.res.end(); } catch (e) {}
+  broadcastCount();
+}
+setInterval(() => {
+  const limit = Date.now() - 60000;
+  for (const c of [...clients.values()]) if (c.lastSeen < limit) drop(c);
+}, 15000);
 
 function readBody(req, cb) {
   let data = '';
@@ -101,18 +116,14 @@ const server = http.createServer((req, res) => {
       token: crypto.randomUUID(), res,
       uid: clean(url.searchParams.get('uid'), 20) || crypto.randomUUID(),
       nick: clean(url.searchParams.get('nick'), 16) || '名無しさん',
-      state: 'idle', partner: null, skip: new Map(), blocked: new Set(), sent: [],
+      state: 'idle', partner: null, lastSeen: Date.now(), gone: false, skip: new Map(), blocked: new Set(), sent: [],
     };
     for (const u of String(url.searchParams.get('blocked') || '').split(',').slice(0, 50)) if (u) c.blocked.add(clean(u, 20));
     clients.set(c.token, c);
     send(c, { type: 'hello', token: c.token });
     broadcastCount();
-    const hb = setInterval(() => { try { res.write(': hb\n\n'); } catch (e) {} }, 20000);
-    req.on('close', () => {
-      clearInterval(hb);
-      clients.delete(c.token); leaveQueue(c); endChat(c, 'gone');
-      broadcastCount();
-    });
+    c.hb = setInterval(() => { try { res.write(': hb\n\n'); } catch (e) {} }, 20000);
+    req.on('close', () => drop(c));
     return;
   }
 
@@ -121,6 +132,7 @@ const server = http.createServer((req, res) => {
       const c = body && clients.get(body.token);
       const fn = body && Object.hasOwn(actions, body.action) && actions[body.action];
       if (!c || !fn) { res.writeHead(400); return res.end(); }
+      c.lastSeen = Date.now();
       fn(c, body); broadcastCount();
       res.writeHead(204); res.end();
     });

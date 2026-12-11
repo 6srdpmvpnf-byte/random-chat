@@ -188,7 +188,9 @@ $('#blockBtn').onclick=()=>{
 };
 $('#sendForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#text'),t=i.value.trim().slice(0,500);if(!t||st!=='chat')return;api('msg',{text:t});add('b mine',t);i.value='';if(typingSent){typingSent=false;api('typing',{on:false})}});
 $('#text').addEventListener('input',()=>{if(st!=='chat')return;if(!typingSent){typingSent=true;api('typing',{on:true})}clearTimeout(typingT);typingT=setTimeout(()=>{typingSent=false;api('typing',{on:false})},2500)});
-setInterval(()=>api('ping'),240000);
+setInterval(()=>api('ping'),20000);
+addEventListener('pagehide',()=>{if(token){try{navigator.sendBeacon('/api',JSON.stringify({token,action:'bye'}))}catch(e){}}if(es)es.close();token=null});
+addEventListener('pageshow',e=>{if(e.persisted&&!needPass)connect()});
 
 fetch('/config').then(r=>r.json()).then(c=>{needPass=!!c.needPass;
   if(needPass){passEl.hidden=false;$('#goBtn').disabled=false;$('#homeMsg').textContent='合言葉を入れてね';$('#online').textContent='—'}
